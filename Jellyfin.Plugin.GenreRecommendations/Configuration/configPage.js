@@ -65,8 +65,8 @@ export default function (view) {
 
         try {
             var sections = await ApiClient.getJSON(ApiClient.getUrl('GenreRecommendations/Sections'));
-            var count = (sections && sections.genres) ? sections.genres.length : 0;
-            elCachedCount.textContent = count + ' Genre-Reihen';
+            var genres = sections ? (sections.genres || sections.Genres || []) : [];
+            elCachedCount.textContent = genres.length + ' Genre-Reihen';
         } catch (e) {
             elCachedCount.textContent = 'Keine Daten';
         }

@@ -91,12 +91,13 @@
                 CACHE = await fetchSections();
             }
 
-            if (!CACHE || !CACHE.genres || !CACHE.genres.length) {
+            var genres = CACHE ? (CACHE.genres || CACHE.Genres) : null;
+            if (!genres || !genres.length) {
                 return;
             }
 
             removeInjected();
-            var injected = inject(CACHE);
+            var injected = inject(genres);
 
             if (!injected) {
                 RETRY_COUNT++;
@@ -133,7 +134,7 @@
         );
     }
 
-    function inject(data) {
+    function inject(genres) {
         var container = findHomeContainer();
         if (!container) return false;
 
@@ -141,10 +142,11 @@
         var serverId = ApiClient.serverId();
 
         // Rückwärts einfügen damit die gewünschte Reihenfolge erhalten bleibt
-        var reversed = data.genres.slice().reverse();
+        var reversed = genres.slice().reverse();
         reversed.forEach(function (genre) {
-            if (!genre.items || !genre.items.length) return;
-            var section = buildSection(genre, serverId);
+            var items = genre.items || genre.Items;
+            if (!items || !items.length) return;
+            var section = buildSection(genre, items, serverId);
             if (insertBefore && insertBefore.parentNode === container) {
                 container.insertBefore(section, insertBefore);
             } else {
@@ -176,7 +178,7 @@
         return sections[0] || null;
     }
 
-    function buildSection(genre, serverId) {
+    function buildSection(genre, items, serverId) {
         var section = document.createElement('div');
         section.className = 'gr-genre-section verticalSection homeSection';
         section.style.cssText = 'margin-bottom: 1.5em;';
@@ -185,7 +187,7 @@
         titleDiv.className = 'sectionTitleContainer sectionTitleContainer-cards padded-left';
         var h2 = document.createElement('h2');
         h2.className = 'sectionTitle sectionTitle-cards';
-        h2.textContent = genre.displayName;
+        h2.textContent = genre.displayName || genre.DisplayName || '';
         titleDiv.appendChild(h2);
         section.appendChild(titleDiv);
 
@@ -200,7 +202,7 @@
             'scrollbar-width: none'
         ].join(';');
 
-        genre.items.forEach(function (item) {
+        items.forEach(function (item) {
             cardContainer.appendChild(buildCard(item, serverId));
         });
 
@@ -209,12 +211,16 @@
     }
 
     function buildCard(item, serverId) {
+        var itemId = item.id || item.Id;
+        var itemName = item.name || item.Name || '';
+        var itemYear = item.year != null ? item.year : item.Year;
+
         var card = document.createElement('div');
         card.className = 'card portraitCard gr-card';
         card.style.cssText = 'min-width:130px;max-width:130px;flex-shrink:0;cursor:pointer;';
 
         var link = document.createElement('a');
-        link.href = '#/details?id=' + encodeURIComponent(item.id) + '&serverId=' + encodeURIComponent(serverId);
+        link.href = '#/details?id=' + encodeURIComponent(itemId) + '&serverId=' + encodeURIComponent(serverId);
         link.style.cssText = 'text-decoration:none;color:inherit;display:block;';
 
         var imgWrapper = document.createElement('div');
@@ -228,11 +234,11 @@
         ].join(';');
 
         var img = document.createElement('img');
-        img.src = ApiClient.getUrl('Items/' + item.id + '/Images/Primary', {
+        img.src = ApiClient.getUrl('Items/' + itemId + '/Images/Primary', {
             maxHeight: 300,
             quality: 90
         });
-        img.alt = item.name;
+        img.alt = itemName;
         img.loading = 'lazy';
         img.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;';
         img.onerror = function () {
@@ -245,7 +251,7 @@
                 'display:flex;align-items:center;justify-content:center',
                 'font-size:0.7em;text-align:center;padding:8px;color:#aaa'
             ].join(';');
-            fallback.textContent = item.name;
+            fallback.textContent = itemName;
             imgWrapper.appendChild(fallback);
         };
 
@@ -265,15 +271,15 @@
         var title = document.createElement('div');
         title.className = 'cardText';
         title.style.cssText = 'font-size:0.78em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-        title.title = item.name;
-        title.textContent = item.name;
+        title.title = itemName;
+        title.textContent = itemName;
         footer.appendChild(title);
 
-        if (item.year) {
+        if (itemYear) {
             var year = document.createElement('div');
             year.className = 'cardText cardText-secondary';
             year.style.cssText = 'font-size:0.72em;color:#aaa;';
-            year.textContent = item.year;
+            year.textContent = itemYear;
             footer.appendChild(year);
         }
 

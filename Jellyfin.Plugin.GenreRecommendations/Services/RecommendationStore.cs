@@ -7,7 +7,11 @@ namespace Jellyfin.Plugin.GenreRecommendations.Services;
 public class RecommendationStore
 {
     private readonly string _filePath;
-    private static readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = false };
+    private static readonly JsonSerializerOptions _jsonOptions = new()
+    {
+        WriteIndented = false,
+        PropertyNameCaseInsensitive = true
+    };
 
     public RecommendationStore(IApplicationPaths appPaths)
     {
@@ -22,7 +26,7 @@ public class RecommendationStore
         try
         {
             var json = File.ReadAllText(_filePath);
-            return JsonSerializer.Deserialize<RecommendationResponse>(json) ?? new RecommendationResponse();
+            return JsonSerializer.Deserialize<RecommendationResponse>(json, _jsonOptions) ?? new RecommendationResponse();
         }
         catch
         {
