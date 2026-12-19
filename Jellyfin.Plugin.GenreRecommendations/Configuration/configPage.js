@@ -114,9 +114,16 @@ export default function (view) {
         }
     }
 
+    var isInitializing = false;
     async function initialize() {
-        await loadLibraries();
-        await loadConfig();
+        if (isInitializing) return;
+        isInitializing = true;
+        try {
+            await loadLibraries();
+            await loadConfig();
+        } finally {
+            isInitializing = false;
+        }
     }
 
     btnSave.addEventListener('click', saveConfig);

@@ -58,7 +58,7 @@ public class GenreRecommendationsController : ControllerBase
     /// Gibt alle verfügbaren Bibliotheken zurück (für die Konfigurationsseite).
     /// </summary>
     [HttpGet("Libraries")]
-    [Authorize(Policy = "DefaultAuthorization")]
+    [Authorize]
     public ActionResult<IEnumerable<object>> GetLibraries()
     {
         var folders = _libraryManager.GetVirtualFolders()
@@ -84,7 +84,7 @@ public class GenreRecommendationsController : ControllerBase
     /// Löst eine sofortige Aktualisierung der Empfehlungen aus.
     /// </summary>
     [HttpPost("Refresh")]
-    [Authorize(Policy = "DefaultAuthorization")]
+    [Authorize]
     public async Task<ActionResult> TriggerRefresh(CancellationToken cancellationToken)
     {
         var config = Plugin.Instance?.Configuration;

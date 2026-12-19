@@ -135,6 +135,8 @@ jobs:
           ZIP_NAME: ${{ env.ZIP_NAME }}
           TIMESTAMP: ${{ env.TIMESTAMP }}
         run: |
+          git fetch origin master
+          git checkout -B master origin/master
           export CHECKSUM=$(md5sum "./dist/${ZIP_NAME}" | awk '{print $1}')
           export SOURCE_URL="https://github.com/${REPO}/releases/download/${TAG}/${ZIP_NAME}"
           python3 << 'PYEOF'
