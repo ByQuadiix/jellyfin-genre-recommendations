@@ -1,3 +1,4 @@
+using System.Reflection;
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.GenreRecommendations.Models;
 using Jellyfin.Plugin.GenreRecommendations.Services;
@@ -25,10 +26,27 @@ public class GenreRecommendationsController : ControllerBase
     }
 
     /// <summary>
+    /// Liefert das Frontend-Injektionsskript für File Transformation / index.html.
+    /// </summary>
+    [HttpGet("InjectionScript")]
+    [AllowAnonymous]
+    public ActionResult GetInjectionScript()
+    {
+        var stream = Assembly.GetExecutingAssembly()
+            .GetManifestResourceStream("Jellyfin.Plugin.GenreRecommendations.Web.genrerecommendations.js");
+        if (stream == null)
+        {
+            return NotFound();
+        }
+
+        return File(stream, "application/javascript");
+    }
+
+    /// <summary>
     /// Gibt die gecachten Genre-Empfehlungen zurück (für das Web-Plugin).
     /// </summary>
     [HttpGet("Sections")]
-    [AllowAnonymous]
+    [Authorize]
     [ProducesResponseType(typeof(RecommendationResponse), 200)]
     public ActionResult<RecommendationResponse> GetSections()
     {

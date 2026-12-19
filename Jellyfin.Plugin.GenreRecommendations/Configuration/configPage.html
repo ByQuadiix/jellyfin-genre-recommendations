@@ -91,9 +91,17 @@
         setTimeout(function () { elStatus.style.display = 'none'; }, 5000);
     }
 
+    function errText(e) {
+        if (!e) return 'Unbekannter Fehler';
+        if (e.message) return e.message;
+        if (e.status) return 'HTTP ' + e.status;
+        return 'Server nicht erreichbar';
+    }
+
     async function loadLibraries() {
         try {
             var libs = await ApiClient.getJSON(ApiClient.getUrl('GenreRecommendations/Libraries'));
+            elLibrary.innerHTML = '<option value="">-- Bibliothek wählen --</option>';
             libs.forEach(function (lib) {
                 var opt = document.createElement('option');
                 opt.value = lib.id;
@@ -101,7 +109,7 @@
                 elLibrary.appendChild(opt);
             });
         } catch (e) {
-            showStatus('Fehler beim Laden der Bibliotheken: ' + e.message, 'error');
+            showStatus('Fehler beim Laden der Bibliotheken: ' + errText(e), 'error');
         }
     }
 
@@ -118,7 +126,7 @@
                 lastRefreshEl.textContent = 'Noch nicht aktualisiert';
             }
         } catch (e) {
-            showStatus('Fehler beim Laden der Konfiguration: ' + e.message, 'error');
+            showStatus('Fehler beim Laden der Konfiguration: ' + errText(e), 'error');
         }
 
         try {
@@ -145,7 +153,7 @@
             await ApiClient.updatePluginConfiguration(PLUGIN_ID, cfg);
             showStatus('Einstellungen gespeichert!', 'success');
         } catch (e) {
-            showStatus('Fehler beim Speichern: ' + e.message, 'error');
+            showStatus('Fehler beim Speichern: ' + errText(e), 'error');
         }
     }
 
@@ -159,12 +167,15 @@
             showStatus('Empfehlungen wurden erfolgreich aktualisiert!', 'success');
             loadConfig();
         } catch (e) {
-            showStatus('Fehler bei der Aktualisierung: ' + e.message, 'error');
+            showStatus('Fehler bei der Aktualisierung: ' + errText(e), 'error');
         }
     }
 
-    // Initialisierung
-    Promise.all([loadLibraries(), loadConfig()]);
+    // Initialisierung: zuerst Bibliotheken laden, damit die gespeicherte Auswahl gesetzt werden kann
+    (async function () {
+        await loadLibraries();
+        await loadConfig();
+    })();
 })();
 </script>
 </body>

@@ -3,95 +3,62 @@
   Installations- und Build-Anleitung
 ======================================================
 
---- GITHUB REPOSITORY EINRICHTEN ---
+--- INSTALLATION UEBER JELLYFIN PLUGIN-REPOSITORY ---
 
-1. Neues GitHub Repository erstellen (z.B. "jellyfin-genre-recommendations")
+1. In Jellyfin unter Dashboard -> Plugins -> Repositories hinzufuegen:
+   https://raw.githubusercontent.com/ByQuadiix/jellyfin-genre-recommendations/master/manifest.json
 
-2. Diesen Projektordner als Git-Repository initialisieren:
-   > git init
-   > git add .
-   > git commit -m "Initial commit"
-   > git remote add origin https://github.com/DEIN-NAME/jellyfin-genre-recommendations.git
-   > git push -u origin main
+2. Im Katalog "Genre Recommendations" installieren.
 
-3. GitHub Actions läuft automatisch bei jedem Push auf "main"
-   → Build-Ergebnis unter: GitHub Repo → Actions → Build & Release
+3. Empfohlen: Das Plugin "File Transformation" installieren, damit das
+   Startseiten-Skript ohne schreibbares Web-Root injiziert wird.
+
+4. Jellyfin neu starten.
 
 
---- RELEASE ERSTELLEN (automatischer Build + Download-ZIP) ---
+--- MANUELLE INSTALLATION AUS RELEASE ---
 
-Einfach einen Git-Tag mit "v" Prefix erstellen:
+1. Neueste ZIP-Datei herunterladen:
+   https://github.com/ByQuadiix/jellyfin-genre-recommendations/releases
 
-   > git tag v1.0.0
-   > git push origin v1.0.0
+2. ZIP entpacken in:
+   - Linux:   ~/.local/share/jellyfin/plugins/Genre Recommendations_<version>/
+   - Windows: %APPDATA%\jellyfin\plugins\Genre Recommendations_<version>\
+   - Docker:  /config/plugins/Genre Recommendations_<version>/
 
-GitHub Actions baut dann automatisch:
-✓ Plugin kompilieren
-✓ ZIP-Datei erstellen: jellyfin-plugin-genrerecommendations_1.0.0.zip
-✓ GitHub Release mit ZIP als Download-Anhang
-
-Download-Link: https://github.com/DEIN-NAME/jellyfin-genre-recommendations/releases
-
-
---- PLUGIN IN JELLYFIN INSTALLIEREN ---
-
-1. ZIP-Datei aus dem GitHub Release herunterladen
-
-2. ZIP entpacken in den Jellyfin Plugin-Ordner:
-   - Linux:   ~/.local/share/jellyfin/plugins/
-   - Windows: %APPDATA%\jellyfin\plugins\
-   - Docker:  /config/plugins/
-
-3. Jellyfin neu starten (Dienst-Neustart oder Server-Neustart)
+3. Jellyfin neu starten.
 
 4. Plugin konfigurieren:
-   Dashboard → Plugins → Genre Recommendations
-   → Quell-Bibliothek auswählen (z.B. "Anime")
-   → "Einstellungen speichern"
-   → "Jetzt aktualisieren" klicken
+   Dashboard -> Plugins -> Genre Recommendations
+   -> Quell-Bibliothek auswaehlen
+   -> "Einstellungen speichern"
+   -> "Jetzt aktualisieren" klicken
 
-5. Startseite aufrufen – Genre-Reihen erscheinen vor "Weiterschauen"
-
-
---- LOKAL BAUEN (ohne GitHub) ---
-
-Voraussetzung: .NET 8 SDK installiert (https://dotnet.microsoft.com/download)
-
-   > cd Jellyfin.Plugin.GenreRecommendations
-   > dotnet restore
-   > dotnet build --configuration Release --output ../build-output
-
-DLL liegt dann unter: build-output\Jellyfin.Plugin.GenreRecommendations.dll
-Diese DLL in den Jellyfin Plugin-Ordner kopieren und Jellyfin neu starten.
+5. Startseite neu laden (Strg+F5).
 
 
---- DATEISTRUKTUR ---
+--- LOKAL BAUEN ---
 
-.github/
-  workflows/
-    build.yml               <- GitHub Actions (automatischer Build + Release)
+Voraussetzung: .NET 8 SDK (https://dotnet.microsoft.com/download)
 
-Jellyfin.Plugin.GenreRecommendations/
-  Jellyfin.Plugin.GenreRecommendations.csproj
-  Plugin.cs                 <- Plugin-Registrierung
-  ServiceRegistrator.cs     <- Dependency Injection
-  Configuration/
-    PluginConfiguration.cs  <- Konfigurationsmodell
-    configPage.html         <- Admin-Einstellungsseite
-  ScheduledTasks/
-    RefreshRecommendationsTask.cs  <- Wöchentlicher Task
-  Api/
-    GenreRecommendationsController.cs  <- REST API
-  Models/
-    RecommendationItem.cs
-    RecommendationResponse.cs
-  Services/
-    RecommendationService.cs  <- Empfehlungslogik + Genre-Mapping
-    RecommendationStore.cs    <- JSON-Cache
-  Web/
-    genrerecommendations.js   <- Startseiten-Injektion
+   git clone https://github.com/ByQuadiix/jellyfin-genre-recommendations.git
+   cd jellyfin-genre-recommendations
+   dotnet restore Jellyfin.Plugin.GenreRecommendations/Jellyfin.Plugin.GenreRecommendations.csproj
+   dotnet build Jellyfin.Plugin.GenreRecommendations/Jellyfin.Plugin.GenreRecommendations.csproj --configuration Release --output ./build-output
 
-README.md
-.gitignore
-INSTALLATION.txt            <- Diese Datei
+DLL liegt unter: build-output/Jellyfin.Plugin.GenreRecommendations.dll
+
+
+--- GITHUB ACTIONS & RELEASE ---
+
+Branch: master
+Workflow: .github/workflows/build.yml
+
+- Push/PR auf master: baut das Plugin und speichert die ZIP als Artifact.
+- Manueller Start: in GitHub Actions per "Run workflow" (workflow_dispatch).
+- Release:
+    git tag v1.1.0.0
+    git push origin v1.1.0.0
+  GitHub Actions baut die ZIP inkl. meta.json, erstellt das GitHub Release
+  und aktualisiert manifest.json automatisch auf master.
 ======================================================

@@ -5,8 +5,10 @@ on:
     branches: [ master ]
     tags:
       - 'v*.*.*'
+      - 'v*.*.*.*'
   pull_request:
     branches: [ master ]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -35,24 +37,51 @@ jobs:
             --output ./build-output
 
       - name: Package as ZIP
+        env:
+          OWNER: ${{ github.repository_owner }}
         run: |
           REF_NAME="${{ github.ref_name }}"
 
           if [[ "$REF_NAME" =~ ^v[0-9] ]]; then
-            VERSION="${REF_NAME#v}"
+            RAW_VERSION="${REF_NAME#v}"
           else
-            VERSION=$(grep -oP '(?<=<Version>)[^<]+' Jellyfin.Plugin.GenreRecommendations/Jellyfin.Plugin.GenreRecommendations.csproj | head -1)
+            RAW_VERSION=$(grep -oP '(?<=<Version>)[^<]+' Jellyfin.Plugin.GenreRecommendations/Jellyfin.Plugin.GenreRecommendations.csproj | head -1)
           fi
 
-          mkdir -p ./dist
+          # Normalize to 4-part Jellyfin version (e.g. 1.1.0 -> 1.1.0.0)
+          VERSION=$(echo "${RAW_VERSION}" | awk -F. 'NF==2{print $0".0.0"} NF==3{print $0".0"} NF>=4{print $1"."$2"."$3"."$4}')
+          TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+
+          mkdir -p ./dist ./package
+          cp ./build-output/Jellyfin.Plugin.GenreRecommendations.dll ./package/
+
+          python3 - <<PYEOF
+          import json
+          meta = {
+              "category": "General",
+              "changelog": "Siehe GitHub Release Notes für Details.",
+              "description": "Wöchentlich wechselnde Genre-Empfehlungen auf der Jellyfin-Startseite.",
+              "guid": "a3b1c5d2-e4f6-4801-b9c7-3d2e8f1a0b5c",
+              "name": "Genre Recommendations",
+              "overview": "Zeigt wöchentlich wechselnde Genre-Empfehlungen auf der Jellyfin-Startseite an.",
+              "owner": "${OWNER}",
+              "targetAbi": "10.9.0.0",
+              "timestamp": "${TIMESTAMP}",
+              "version": "${VERSION}",
+              "status": "Active",
+              "autoUpdate": False
+          }
+          with open("./package/meta.json", "w", encoding="utf-8") as f:
+              json.dump(meta, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          PYEOF
+
           ZIP_NAME="jellyfin-plugin-genrerecommendations_${VERSION}.zip"
+          (cd ./package && zip -r "../dist/${ZIP_NAME}" .)
 
-          cd build-output
-          zip -j "../dist/${ZIP_NAME}" Jellyfin.Plugin.GenreRecommendations.dll
-          cd ..
-
-          echo "ZIP_NAME=${ZIP_NAME}" >> $GITHUB_ENV
-          echo "VERSION=${VERSION}" >> $GITHUB_ENV
+          echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "TIMESTAMP=${TIMESTAMP}" >> "$GITHUB_ENV"
 
           echo "✓ Paket erstellt: dist/${ZIP_NAME}"
           ls -lh dist/
@@ -68,62 +97,79 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_NOTES: |
-            ## Installation
-
-            1. ZIP-Datei herunterladen
-            2. ZIP in den Jellyfin Plugin-Ordner entpacken:
-               - Linux: `~/.local/share/jellyfin/plugins/`
-               - Windows: `%APPDATA%\jellyfin\plugins\`
-               - Docker: `/config/plugins/`
-            3. Jellyfin neu starten
-            4. Plugin unter **Dashboard → Plugins → Genre Recommendations** konfigurieren
+          TAG: ${{ github.ref_name }}
         run: |
-          VERSION="${{ env.VERSION }}"
-          ZIP_FILE="./dist/jellyfin-plugin-genrerecommendations_${VERSION}.zip"
-          TAG="v${VERSION}"
+          ZIP_FILE="./dist/${{ env.ZIP_NAME }}"
+          RELEASE_NOTES=$(cat <<EOF
+          ## Genre Recommendations v${{ env.VERSION }}
 
-          # Altes Release löschen falls es existiert
-          gh release delete "${TAG}" -y 2>/dev/null || true
+          ### Installation über Jellyfin Plugin-Repository (empfohlen)
+          Repository-URL in Jellyfin eintragen:
+          \`https://raw.githubusercontent.com/${{ github.repository }}/master/manifest.json\`
 
-          # Release erstellen
-          gh release create "${TAG}" \
-            --title "Genre Recommendations v${VERSION}" \
-            --notes "$RELEASE_NOTES"
+          ### Manuelle Installation
+          1. \`${{ env.ZIP_NAME }}\` herunterladen
+          2. In den Jellyfin Plugin-Ordner entpacken:
+             - Linux: \`~/.local/share/jellyfin/plugins/Genre Recommendations_${{ env.VERSION }}/\`
+             - Windows: \`%APPDATA%\\jellyfin\\plugins\\Genre Recommendations_${{ env.VERSION }}/\`
+             - Docker: \`/config/plugins/Genre Recommendations_${{ env.VERSION }}/\`
+          3. Jellyfin neu starten
+          4. Empfohlen: **File Transformation**-Plugin installieren (für automatische Startseiten-Injektion ohne schreibbares Web-Root)
+          5. Plugin unter **Dashboard → Plugins → Genre Recommendations** konfigurieren und **„Jetzt aktualisieren“** klicken
+          EOF
+          )
 
-          # ZIP als Asset hochladen
-          gh release upload "${TAG}" "${ZIP_FILE}" --clobber
+          gh release create "${TAG}" "${ZIP_FILE}" \
+            --title "Genre Recommendations v${{ env.VERSION }}" \
+            --notes "${RELEASE_NOTES}" \
+            --verify-tag || {
+              gh release upload "${TAG}" "${ZIP_FILE}" --clobber
+            }
 
       - name: Update Manifest
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
+          VERSION: ${{ env.VERSION }}
+          ZIP_NAME: ${{ env.ZIP_NAME }}
+          TIMESTAMP: ${{ env.TIMESTAMP }}
         run: |
-          export CHECKSUM=$(md5sum "./dist/jellyfin-plugin-genrerecommendations_${{ env.VERSION }}.zip" | awk '{print $1}')
-          export TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          export SOURCE_URL="https://github.com/${REPO}/releases/download/${TAG}/jellyfin-plugin-genrerecommendations_${{ env.VERSION }}.zip"
-          export MANIFEST_VERSION=$(echo "${{ env.VERSION }}" | awk -F. 'NF==3{print $0".0"} NF!=3{print $0}')
+          export CHECKSUM=$(md5sum "./dist/${ZIP_NAME}" | awk '{print $1}')
+          export SOURCE_URL="https://github.com/${REPO}/releases/download/${TAG}/${ZIP_NAME}"
           python3 << 'PYEOF'
           import json, os
-          version = os.environ["MANIFEST_VERSION"]
+
+          version = os.environ["VERSION"]
           checksum = os.environ["CHECKSUM"]
           source_url = os.environ["SOURCE_URL"]
           timestamp = os.environ["TIMESTAMP"]
-          with open("manifest.json", "r") as f:
+
+          with open("manifest.json", "r", encoding="utf-8") as f:
               manifest = json.load(f)
+
           new_version = {
               "version": version,
-              "changelog": "",
+              "changelog": f"Release v{version}",
               "targetAbi": "10.9.0.0",
               "sourceUrl": source_url,
               "checksum": checksum,
               "timestamp": timestamp,
           }
-          manifest[0]["versions"] = [v for v in manifest[0]["versions"] if v["version"] != version]
-          manifest[0]["versions"].insert(0, new_version)
-          with open("manifest.json", "w") as f:
-              json.dump(manifest, f, indent=2)
+
+          versions = [v for v in manifest[0]["versions"] if v["version"] != version]
+          versions.append(new_version)
+
+          def version_key(v):
+              parts = [int(p) for p in v["version"].split(".") if p.isdigit()]
+              while len(parts) < 4:
+                  parts.append(0)
+              return tuple(parts[:4])
+
+          manifest[0]["versions"] = sorted(versions, key=version_key, reverse=True)
+
+          with open("manifest.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2, ensure_ascii=False)
               f.write("\n")
           PYEOF
 

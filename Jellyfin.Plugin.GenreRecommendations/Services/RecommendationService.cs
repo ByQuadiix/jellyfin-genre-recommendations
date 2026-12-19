@@ -15,19 +15,19 @@ public class RecommendationService
     // "Romance & Comedy" ist eine eigene kombinierte Reihe
     private static readonly Dictionary<string, (string DisplayName, string[] Tags)> GenreMap = new()
     {
-        ["action"]         = ("Action",           new[] { "Action", "Action & Adventure" }),
-        ["adventure"]      = ("Abenteuer",         new[] { "Adventure", "Action & Adventure" }),
+        ["action"]         = ("Action",           new[] { "Action", "Action & Adventure", "Aktion" }),
+        ["adventure"]      = ("Abenteuer",         new[] { "Adventure", "Abenteuer", "Action & Adventure" }),
         ["comedy"]         = ("Comedy",            new[] { "Comedy", "Komödie" }),
         ["drama"]          = ("Drama",             new[] { "Drama" }),
         ["fantasy"]        = ("Fantasy",           new[] { "Fantasy", "Sci-Fi & Fantasy" }),
         ["horror"]         = ("Horror",            new[] { "Horror" }),
-        ["mystery"]        = ("Mystery",           new[] { "Mystery" }),
-        ["romance"]        = ("Romance",           new[] { "Romance" }),
+        ["mystery"]        = ("Mystery",           new[] { "Mystery", "Geheimnis" }),
+        ["romance"]        = ("Romance",           new[] { "Romance", "Romantik" }),
         ["thriller"]       = ("Thriller",          new[] { "Thriller", "Suspense" }),
-        ["scifi"]          = ("Science Fiction",   new[] { "Science Fiction", "Sci-Fi & Fantasy" }),
-        ["crime"]          = ("Krimi",             new[] { "Krimi" }),
-        ["war"]            = ("Krieg",             new[] { "War", "War & Politics" }),
-        ["romance_comedy"] = ("Romance & Comedy",  new[] { "Romance", "Comedy", "Komödie" }),
+        ["scifi"]          = ("Science Fiction",   new[] { "Science Fiction", "Sci-Fi", "Sci-Fi & Fantasy" }),
+        ["crime"]          = ("Krimi",             new[] { "Krimi", "Crime" }),
+        ["war"]            = ("Krieg",             new[] { "War", "Krieg", "War & Politics" }),
+        ["romance_comedy"] = ("Romance & Comedy",  new[] { "Romance", "Romantik", "Comedy", "Komödie" }),
     };
 
     private readonly ILibraryManager _libraryManager;
@@ -79,6 +79,8 @@ public class RecommendationService
                 })
                 .ToList();
 
+            _logger.LogDebug("[GenreRec] Genre '{DisplayName}': {Count} Treffer", displayName, matching.Count);
+
             if (matching.Count > 0)
             {
                 sections.Add(new GenreSection
@@ -97,7 +99,10 @@ public class RecommendationService
         };
 
         _store.Save(response);
-        _logger.LogInformation("[GenreRec] Abgeschlossen: {Count} Genre-Reihen gespeichert", sections.Count);
+        _logger.LogInformation(
+            "[GenreRec] Abgeschlossen: {SectionCount} Genre-Reihen aus {ItemCount} Titeln gespeichert",
+            sections.Count,
+            allItems.Count);
         await Task.CompletedTask;
     }
 }

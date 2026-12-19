@@ -8,64 +8,105 @@
 
     var CACHE = null;
     var INJECT_TIMER = null;
-    var LAST_INJECTED_HASH = null;
+    var RETRY_COUNT = 0;
+    var MAX_RETRIES = 25;
+    var OBSERVER = null;
 
     function waitForApiClient(fn) {
-        if (typeof ApiClient !== 'undefined') { fn(); }
-        else { setTimeout(function () { waitForApiClient(fn); }, 150); }
-    }
-
-    function init() {
-        // Jellyfin SPA-Navigation abhören
-        document.addEventListener('viewshow', onViewShow);
-
-        // Falls die Seite direkt auf der Startseite geladen wird
-        scheduleInject(600);
-    }
-
-    function onViewShow() {
-        var hash = window.location.hash || '';
-        if (isHomePage(hash)) {
-            CACHE = null; // Cache bei Navigation leeren damit frische Daten geladen werden
-            scheduleInject(700);
+        if (typeof ApiClient !== 'undefined' && typeof ApiClient.getUrl === 'function') {
+            fn();
+        } else {
+            setTimeout(function () { waitForApiClient(fn); }, 150);
         }
     }
 
-    function isHomePage(hash) {
-        return hash === '' ||
-               hash === '#/' ||
-               hash.indexOf('home') !== -1 ||
-               hash.indexOf('index') !== -1;
+    function init() {
+        document.addEventListener('viewshow', onRouteChange);
+        window.addEventListener('hashchange', onRouteChange);
+        window.addEventListener('popstate', onRouteChange);
+
+        // Falls die Seite direkt auf der Startseite geladen wird
+        scheduleInject(400, true);
     }
 
-    function scheduleInject(delay) {
+    function onRouteChange() {
+        if (isHomePage()) {
+            CACHE = null;
+            RETRY_COUNT = 0;
+            scheduleInject(500, true);
+        } else {
+            stopObserver();
+        }
+    }
+
+    function isHomePage() {
+        var rawHash = (window.location.hash || '').split('?')[0].toLowerCase();
+        var hash = rawHash.replace(/^#!?/, '');
+        if (hash === '' || hash === '/' || hash === '/home' || hash === '/home.html' || hash === 'home' || hash === 'home.html') {
+            return true;
+        }
+        return false;
+    }
+
+    function scheduleInject(delay, resetRetries) {
+        if (resetRetries) {
+            RETRY_COUNT = 0;
+        }
         if (INJECT_TIMER) clearTimeout(INJECT_TIMER);
-        INJECT_TIMER = setTimeout(tryInject, delay || 700);
+        INJECT_TIMER = setTimeout(tryInject, delay || 500);
+    }
+
+    function startObserver() {
+        if (OBSERVER || !document.body) return;
+        OBSERVER = new MutationObserver(function () {
+            if (!isHomePage()) {
+                stopObserver();
+                return;
+            }
+            if (document.querySelector('.gr-genre-section')) {
+                return;
+            }
+            if (findHomeContainer()) {
+                scheduleInject(150, false);
+            }
+        });
+        OBSERVER.observe(document.body, { childList: true, subtree: true });
+    }
+
+    function stopObserver() {
+        if (OBSERVER) {
+            OBSERVER.disconnect();
+            OBSERVER = null;
+        }
     }
 
     async function tryInject() {
-        var currentHash = window.location.hash;
-
-        // Prüfen ob wir auf der Startseite sind
-        if (!isHomePage(currentHash)) return;
-
-        // Bereits injizierte Reihen entfernen (bei Re-Render)
-        removeInjected();
+        if (!isHomePage()) {
+            stopObserver();
+            return;
+        }
 
         try {
             if (!CACHE) {
                 CACHE = await fetchSections();
             }
 
-            if (!CACHE || !CACHE.genres || !CACHE.genres.length) return;
+            if (!CACHE || !CACHE.genres || !CACHE.genres.length) {
+                return;
+            }
 
+            removeInjected();
             var injected = inject(CACHE);
 
             if (!injected) {
-                // Container noch nicht fertig – nochmal versuchen
-                scheduleInject(600);
+                RETRY_COUNT++;
+                if (RETRY_COUNT <= MAX_RETRIES) {
+                    startObserver();
+                    scheduleInject(500, false);
+                }
             } else {
-                LAST_INJECTED_HASH = currentHash;
+                RETRY_COUNT = 0;
+                startObserver();
             }
         } catch (err) {
             console.error('[GenreRec] Fehler:', err);
@@ -79,34 +120,34 @@
 
     function removeInjected() {
         document.querySelectorAll('.gr-genre-section').forEach(function (el) {
-            el.parentNode && el.parentNode.removeChild(el);
+            if (el.parentNode) el.parentNode.removeChild(el);
         });
     }
 
-    function inject(data) {
-        // Verschiedene Container-Selektoren für unterschiedliche Jellyfin-Versionen
-        var container =
+    function findHomeContainer() {
+        return (
             document.querySelector('.homeSectionsContainer') ||
-            document.querySelector('.sections') ||
-            document.querySelector('[data-type="home"] .padded-top-focusscale') ||
-            document.querySelector('.mainAnimatedPage .padded-top-focusscale');
+            document.querySelector('[data-type="home"] .sections') ||
+            document.querySelector('#indexPage .sections') ||
+            document.querySelector('[data-type="home"] .padded-top-focusscale')
+        );
+    }
 
+    function inject(data) {
+        var container = findHomeContainer();
         if (!container) return false;
 
-        // "Weiterschauen"-Sektion finden (vor der wir einfügen wollen)
         var insertBefore = findContinueWatchingSection(container);
-
         var serverId = ApiClient.serverId();
 
-        // Rückwärts einfügen damit die Reihenfolge stimmt
+        // Rückwärts einfügen damit die gewünschte Reihenfolge erhalten bleibt
         var reversed = data.genres.slice().reverse();
         reversed.forEach(function (genre) {
             if (!genre.items || !genre.items.length) return;
             var section = buildSection(genre, serverId);
-            if (insertBefore) {
+            if (insertBefore && insertBefore.parentNode === container) {
                 container.insertBefore(section, insertBefore);
             } else {
-                // Fallback: an den Anfang
                 container.insertBefore(section, container.firstChild);
             }
         });
@@ -115,13 +156,12 @@
     }
 
     function findContinueWatchingSection(container) {
-        // Suche nach der "Weiterschauen"-Sektion anhand von Überschrift oder Attributen
-        var sections = container.querySelectorAll('.homeSection, .verticalSection, [data-section]');
+        var sections = container.querySelectorAll(':scope > .homeSection, :scope > .verticalSection, :scope > [data-section]');
         for (var i = 0; i < sections.length; i++) {
             var el = sections[i];
             var text = el.querySelector('h2, h3, .sectionTitle');
             if (text) {
-                var t = text.textContent.toLowerCase();
+                var t = (text.textContent || '').toLowerCase();
                 if (t.indexOf('weiterschauen') !== -1 ||
                     t.indexOf('continue') !== -1 ||
                     t.indexOf('resume') !== -1) {
@@ -133,7 +173,6 @@
                 return el;
             }
         }
-        // Fallback: erste vorhandene Sektion
         return sections[0] || null;
     }
 
@@ -142,7 +181,6 @@
         section.className = 'gr-genre-section verticalSection homeSection';
         section.style.cssText = 'margin-bottom: 1.5em;';
 
-        // Titelzeile
         var titleDiv = document.createElement('div');
         titleDiv.className = 'sectionTitleContainer sectionTitleContainer-cards padded-left';
         var h2 = document.createElement('h2');
@@ -151,7 +189,6 @@
         titleDiv.appendChild(h2);
         section.appendChild(titleDiv);
 
-        // Karten-Container
         var cardContainer = document.createElement('div');
         cardContainer.className = 'itemsContainer scrollX hiddenScrollX padded-left padded-right';
         cardContainer.style.cssText = [
@@ -177,10 +214,9 @@
         card.style.cssText = 'min-width:130px;max-width:130px;flex-shrink:0;cursor:pointer;';
 
         var link = document.createElement('a');
-        link.href = '#/details?id=' + item.id + '&serverId=' + serverId;
+        link.href = '#/details?id=' + encodeURIComponent(item.id) + '&serverId=' + encodeURIComponent(serverId);
         link.style.cssText = 'text-decoration:none;color:inherit;display:block;';
 
-        // Poster-Bild
         var imgWrapper = document.createElement('div');
         imgWrapper.style.cssText = [
             'position: relative',
@@ -203,7 +239,6 @@
             imgWrapper.style.background = '#2c2c2c';
             img.style.display = 'none';
 
-            // Fallback-Text wenn kein Bild vorhanden
             var fallback = document.createElement('div');
             fallback.style.cssText = [
                 'position:absolute;top:0;left:0;width:100%;height:100%',
@@ -214,7 +249,6 @@
             imgWrapper.appendChild(fallback);
         };
 
-        // Hover-Effekt
         card.addEventListener('mouseenter', function () {
             imgWrapper.style.transform = 'scale(1.03)';
         });
@@ -225,7 +259,6 @@
         imgWrapper.appendChild(img);
         link.appendChild(imgWrapper);
 
-        // Titeltext
         var footer = document.createElement('div');
         footer.style.cssText = 'padding:5px 0 0;';
 
