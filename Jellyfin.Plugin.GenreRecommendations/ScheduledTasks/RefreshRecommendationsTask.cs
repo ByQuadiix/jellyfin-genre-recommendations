@@ -28,7 +28,7 @@ public class RefreshRecommendationsTask : IScheduledTask
         {
             new TaskTriggerInfo
             {
-                Type = TaskTriggerInfo.TriggerWeekly,
+                Type = TaskTriggerInfoType.WeeklyTrigger,
                 DayOfWeek = DayOfWeek.Monday,
                 TimeOfDayTicks = TimeSpan.FromHours(3).Ticks
             }
