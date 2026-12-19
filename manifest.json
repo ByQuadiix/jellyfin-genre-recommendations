@@ -8,6 +8,14 @@
     "owner": "ByQuadiix",
     "versions": [
       {
+        "version": "1.2.0.0",
+        "changelog": "Release v1.2.0.0",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/ByQuadiix/jellyfin-genre-recommendations/releases/download/v1.2.0.0/jellyfin-plugin-genrerecommendations_1.2.0.0.zip",
+        "checksum": "6f32e8627096e96229acdea22a283b1f",
+        "timestamp": "2026-12-19T23:17:05Z"
+      },
+      {
         "version": "1.1.0.2",
         "changelog": "Release v1.1.0.2",
         "targetAbi": "10.9.0.0",
