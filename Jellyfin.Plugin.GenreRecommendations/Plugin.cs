@@ -169,6 +169,11 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
             },
             new PluginPageInfo
             {
+                Name = "GenreRecommendationsConfigJS",
+                EmbeddedResourcePath = $"{prefix}.Configuration.configPage.js"
+            },
+            new PluginPageInfo
+            {
                 Name = "genrerecommendations.js",
                 EmbeddedResourcePath = $"{prefix}.Web.genrerecommendations.js"
             }
