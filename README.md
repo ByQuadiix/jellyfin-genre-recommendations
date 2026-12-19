@@ -46,7 +46,7 @@ Die Empfehlungen werden zufällig aus der gewählten Bibliothek zusammengestellt
 3. Jellyfin neu starten.
 
 ### Option 3: Lokal bauen
-Voraussetzung: **.NET 8 SDK**
+Voraussetzung: **.NET 10 SDK**
 
 ```bash
 git clone https://github.com/ByQuadiix/jellyfin-genre-recommendations.git
@@ -80,12 +80,12 @@ Unter **Dashboard → Plugins → Genre Recommendations**:
 
 | Komponente | Beschreibung |
 |---|---|
-| **Server Plugin (C# / .NET 8)** | `BasePlugin`, DI via `MediaBrowser.Controller.Plugins.IPluginServiceRegistrator`, Scheduled Task, REST API |
+| **Server Plugin (C# / .NET 10)** | `BasePlugin`, DI via `MediaBrowser.Controller.Plugins.IPluginServiceRegistrator`, Scheduled Task, REST API |
 | **Startseiten-Injektion** | Runtime-Patching über `File Transformation` (Fallback: `index.html`) |
 | **Injection Endpoint** | `GET /GenreRecommendations/InjectionScript` (`AllowAnonymous`) |
 | **API Endpoints** | `GET /GenreRecommendations/Sections` (`Authorize`), `GET /GenreRecommendations/Libraries`, `POST /GenreRecommendations/Refresh` |
 | **Cache** | `genre_recommendations.json` im Jellyfin Data-Verzeichnis |
-| **Kompatibilität** | Jellyfin 10.9+ (inkl. Jellyfin 12) |
+| **Kompatibilität** | Jellyfin 12+ (.NET 10) |
 
 ## GitHub Workflow & Release erstellen
 
