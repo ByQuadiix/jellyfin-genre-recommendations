@@ -61,12 +61,21 @@ public class GenreRecommendationsController : ControllerBase
     [Authorize(Policy = "DefaultAuthorization")]
     public ActionResult<IEnumerable<object>> GetLibraries()
     {
-        var folders = _libraryManager.GetItemList(new InternalItemsQuery
-            {
-                IncludeItemTypes = new[] { BaseItemKind.CollectionFolder }
-            })
-            .Select(f => new { id = f.Id.ToString("N"), name = f.Name })
+        var folders = _libraryManager.GetVirtualFolders()
+            .Select(vf => new { parsed = Guid.TryParse(vf.ItemId, out var id), id, name = vf.Name })
+            .Where(x => x.parsed && !string.IsNullOrWhiteSpace(x.name))
+            .Select(x => (object)new { id = x.id.ToString("N"), name = x.name })
             .ToList();
+
+        if (folders.Count == 0)
+        {
+            folders = _libraryManager.GetItemList(new InternalItemsQuery
+                {
+                    IncludeItemTypes = new[] { BaseItemKind.CollectionFolder }
+                })
+                .Select(f => (object)new { id = f.Id.ToString("N"), name = f.Name })
+                .ToList();
+        }
 
         return Ok(folders);
     }
