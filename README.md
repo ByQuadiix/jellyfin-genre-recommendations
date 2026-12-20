@@ -2,7 +2,7 @@
 
 [![Build & Release](https://github.com/ByQuadiix/jellyfin-genre-recommendations/actions/workflows/build.yml/badge.svg)](https://github.com/ByQuadiix/jellyfin-genre-recommendations/actions/workflows/build.yml)
 
-Zeigt **wöchentlich wechselnde Genre-Reihen** direkt auf der Jellyfin-Startseite – **vor** der „Weiterschauen“-Sektion.
+Zeigt **wöchentlich wechselnde Genre-Empfehlungen** in **einer kompakten Reihe aus Genre-Ordner-Karten** direkt auf der Jellyfin-Startseite – **vor** der „Weiterschauen“-Sektion. Beim Klick auf einen Genre-Ordner öffnet sich ein Modal mit allen empfohlenen Serien und Filmen (inkl. Schnellwechsel zwischen den Genres).
 
 > **Hinweis zur Startseiten-Injektion:** Das Plugin nutzt automatisch das [**File Transformation**](https://github.com/IAmParadox27/jellyfin-plugin-file-transformation)-Plugin, um sein Skript (`../GenreRecommendations/InjectionScript`) in `index.html` einzubinden. Ist *File Transformation* nicht installiert, versucht es als Fallback die lokale `index.html` direkt zu patchen (funktioniert nur bei beschreibbarem Web-Root).
 
