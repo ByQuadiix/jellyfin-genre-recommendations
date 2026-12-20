@@ -84,6 +84,13 @@
         scheduleInject(400, true);
     }
 
+    function isLoggedIn() {
+        if (typeof ApiClient === 'undefined') return false;
+        if (typeof ApiClient.getCurrentUserId === 'function' && ApiClient.getCurrentUserId()) return true;
+        if (typeof ApiClient.isLoggedIn === 'function' && ApiClient.isLoggedIn()) return true;
+        return false;
+    }
+
     function onRouteChange() {
         if (isHomePage()) {
             CACHE = null;
@@ -169,6 +176,11 @@
     async function tryInject() {
         if (!isHomePage()) {
             stopObserver();
+            return;
+        }
+
+        if (!isLoggedIn()) {
+            CACHE = null;
             return;
         }
 
@@ -265,7 +277,7 @@
 
     function buildFolderRowSection(genres, serverId) {
         var section = document.createElement('div');
-        section.className = 'gr-genre-section gr-row-section verticalSection homeSection';
+        section.className = 'gr-genre-section gr-row-section verticalSection';
 
         var titleDiv = document.createElement('div');
         titleDiv.className = 'sectionTitleContainer sectionTitleContainer-cards padded-left';
@@ -276,7 +288,7 @@
         section.appendChild(titleDiv);
 
         var row = document.createElement('div');
-        row.className = 'gr-folder-row itemsContainer scrollX hiddenScrollX padded-left padded-right';
+        row.className = 'gr-folder-row scrollX hiddenScrollX padded-left padded-right';
 
         genres.forEach(function (genre, idx) {
             row.appendChild(buildFolderCard(genre, idx, genres, serverId));
